@@ -610,10 +610,21 @@ do_select_device() {
 do_detect_download_image() {
     echo -e "\nGetting latest raspios image (${IMG_TYPE})"
 
+    # If they set 32 bit using --32 flag no need for confirmation prompt
+    if [ -z "$img_arch" ]; then
+        echo -e "\n\nPress enter to write the $(green 64 bit) image or type $(green 32) to override the default for older devices $(cyan Anything prior to Raspberry Pi3)"
+
+        read -ep "Image CPU architecture [$(green 64)]: " img_arch
+    fi
+
+    [[ ${img_arch,,} == "exit" ]] && echo "Exit based on user input." && exit 1
+    [[ ${img_arch,,} == "32" ]] && arch_text="armhf" || arch_text="arm64"
+
+
     # Find out what current raspios release is
     # https://downloads.raspberrypi.org/raspios_lite_armhf/images/raspios_lite_armhf-2022-09-07/2022-09-06-raspios-bullseye-armhf-lite.img.xz
-    [ ! $IMG_TYPE = 'desktop' ] && img_url="https://downloads.raspberrypi.org/raspios_${IMG_TYPE}_armhf_latest" ||
-        img_url="https://downloads.raspberrypi.org/raspios_armhf_latest"
+    [ ! $IMG_TYPE = 'desktop' ] && img_url="https://downloads.raspberrypi.org/raspios_${IMG_TYPE}_${arch_text}_latest" ||
+        img_url="https://downloads.raspberrypi.org/raspios_${arch_text}_latest"
 
     # remove DH cipher security improvement in curl broke this, need this until raspberrypi.org changes to use a larger key
     cur_rel_url=$(curl -sIL --ciphers 'DEFAULT:!DH' $img_url | grep location | cut -d' ' -f2 | strings)
@@ -993,6 +1004,10 @@ parse_args() {
             -I|--image) # Use specified image must be in cwd
                 [ -n "$2" ] && img_file=$2 || missing_param $1
                 shift 2
+                ;;
+            --32)  # flash 32 bit image, default is 64
+                img_arch="32"
+                shift
                 ;;
             -p|--passwd) # consolepi pass prompted if not provided
                 [ -n "$2" ] && consolepi_pass=$2 || missing_param $1
